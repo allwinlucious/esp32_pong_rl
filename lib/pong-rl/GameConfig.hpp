@@ -1,0 +1,43 @@
+#pragma once
+
+constexpr int SEED = 1997;
+constexpr int DT = 1;
+
+
+constexpr int WALL_THICKNESS = 2;
+
+constexpr int SCREEN_WIDTH = 128;
+constexpr int SCREEN_HEIGHT = 64;
+
+constexpr float MAX_BALL_SPEED = 3.0;
+constexpr int BALL_RADIUS = 2;
+constexpr float VEL_JITTER = 0.5; //jitter when hitting paddle
+
+constexpr int PADDLE_HEIGHT = 10; // total height of paddle
+constexpr int PADDLE_THICKNESS = 5;
+constexpr int PADDLE_STEP = 1;    // paddle movement step
+constexpr int PADDLE_INIT_Y = SCREEN_HEIGHT / 2; // initial paddle center Y position
+constexpr int PADDLE_MIN_Y = PADDLE_HEIGHT / 2 + WALL_THICKNESS; // minimum paddle center Y position
+constexpr int PADDLE_MAX_Y = SCREEN_HEIGHT - WALL_THICKNESS - PADDLE_HEIGHT / 2;
+
+//RL
+constexpr int REWARD = 100;
+constexpr int PENALTY = -1;
+
+// Miss penalty configuration
+constexpr int MISS_PENALTY_BASE = -10;  // Base penalty for missing the ball
+constexpr float MISS_DISTANCE_SCALING = 0.5f;  // Scaling factor for distance-based penalty
+
+
+constexpr float ALPHA = 0.1; //learning rate - reduced for stability
+constexpr float GAMMA = 0.9; //balances present vs future rewards - slightly reduced
+constexpr float EPSILON = 0.9; // random exploration - start with more exploration
+constexpr float DECAY_RATE = 0.999; // slower decay for more exploration
+
+//state discretization
+constexpr int BALLX_BINS = 8;
+constexpr int BALLY_BINS = 4;
+constexpr int BALLVX_BINS = 3;
+constexpr int BALLVY_BINS = 3;
+constexpr int PADDY_BINS = 4;
+
