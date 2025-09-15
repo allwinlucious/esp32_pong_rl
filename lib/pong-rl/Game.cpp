@@ -69,7 +69,7 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
           (state.ball_Y > state.padd_Y - PADDLE_HEIGHT/2))
         {   
             reward = REWARD;
-            score += REWARD;
+            score ++;
             ball.setPosition(PADDLE_THICKNESS + BALL_RADIUS ,state.ball_Y);
             ball.invertVelocityX();
             ball.applyVelocityJitter();
@@ -78,8 +78,6 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
     else
     {
         reward = -REWARD - abs(state.padd_Y - state.ball_Y)*10 / SCREEN_HEIGHT;
-        score += reward;
-        reset();
 
         return std::make_tuple(state, reward, true);
     }

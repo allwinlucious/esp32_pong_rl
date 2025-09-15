@@ -159,7 +159,7 @@ void render(Observation& State)
     display.fillCircle(State.ball_X, State.ball_Y, BALL_RADIUS);
 
     //draw string
-    //std::string text = "Score : " + std::to_string(game.getScore()/REWARD);
+    //std::string text = "Score : " + std::to_string(game.getScore());
     //display.drawString(0, 0, text.c_str());
     //text = "High Score : " + std::to_string(highScore);
     //display.drawString(54, 0, text.c_str());
@@ -199,7 +199,8 @@ void loop() {
     first_step = false;
     delay(20);
     if (done)
-    {
+    {   
+        int tmp_score = game.getScore();
         game.reset();
         first_step = true;
         current_obs = game.getState();
@@ -209,7 +210,7 @@ void loop() {
             display.clear();
 
             // Draw static parts (walls + score)
-            std::string text = "Score : " + std::to_string(game.getScore()/REWARD);
+            std::string text = "Score : " + std::to_string((tmp_score));
             display.drawString(0, 0, text.c_str());
             text = "High Score : " + std::to_string(highScore);
             display.drawString(0, 12, text.c_str());
@@ -231,7 +232,7 @@ void loop() {
 
     if((game.getScore()/REWARD) > highScore)
     {   
-        highScore = game.getScore()/REWARD;
+        highScore = game.getScore() ;
         Serial.println("saving new high score.");
         saveHighScore(highScore, "/highscore.bin");
     }
