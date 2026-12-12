@@ -47,19 +47,19 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
         //is upper side of ball touching the upper wall
         if (state.ball_Y + BALL_RADIUS > SCREEN_HEIGHT - WALL_THICKNESS)
         {   
-            ball.setPosition(state.ball_X, SCREEN_HEIGHT - WALL_THICKNESS - BALL_RADIUS);
+            ball.setY(SCREEN_HEIGHT - WALL_THICKNESS - BALL_RADIUS);
             ball.invertVelocityY();
         }
         //is lower side of ball touching the lower wall
         if (state.ball_Y - BALL_RADIUS < 0 + WALL_THICKNESS)
         {   
-            ball.setPosition(state.ball_X, WALL_THICKNESS + BALL_RADIUS);
+            ball.setY(WALL_THICKNESS + BALL_RADIUS);
             ball.invertVelocityY();
         }
         //is right side of ball touching the right wall
         if (state.ball_X + BALL_RADIUS > SCREEN_WIDTH - WALL_THICKNESS)
         {   
-            ball.setPosition(SCREEN_WIDTH - WALL_THICKNESS - BALL_RADIUS, state.ball_Y);
+            ball.setX(SCREEN_WIDTH - WALL_THICKNESS - BALL_RADIUS);
             ball.invertVelocityX();
         }
         //hits paddle
@@ -70,7 +70,7 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
         {   
             reward = REWARD;
             score ++;
-            ball.setPosition(PADDLE_THICKNESS + BALL_RADIUS ,state.ball_Y);
+            ball.setX(PADDLE_THICKNESS + BALL_RADIUS);
             ball.invertVelocityX();
             ball.applyVelocityJitter();
         }
@@ -83,7 +83,7 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
     }
     updateObservation();
 
-    reward -= abs(state.padd_Y - state.ball_Y)*10 / SCREEN_HEIGHT;
+    reward -= abs(state.padd_Y - state.ball_Y); // unscaled: the paddle only catches within 4 px
 
     return std::make_tuple(state, reward, false);
 

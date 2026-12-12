@@ -1,4 +1,6 @@
 #include "Ball.hpp"
+#include <algorithm>
+#include <cmath>
 #include <random>
 #include "GameConfig.hpp"
 
@@ -16,10 +18,14 @@ void Ball::getPosition(int& outX, int& outY) const
     outY = Py;
 }
 
-void Ball::setPosition(const int& inX,const int& inY)
+void Ball::setX(int x)
 {
-    Px = inX;
-    Py = inY;
+    Px = x;
+}
+
+void Ball::setY(int y)
+{
+    Py = y;
 }
 
 void Ball::getVelocity(float& outVx, float& outVy) const
@@ -50,11 +56,8 @@ void Ball::applyVelocityJitter()
     static std::mt19937 gen(SEED); 
     static std::uniform_real_distribution<float> jitter_dist(-VEL_JITTER, VEL_JITTER);
     float jitter = jitter_dist(gen);
-    Vy += jitter;
+    Vy = std::max(-MAX_BALL_VY, std::min(Vy + jitter, MAX_BALL_VY));
 
-    // Normalize speed to keep |v| ≈ constant
-    float speed = std::sqrt(Vx * Vx + Vy * Vy);
-    float scale = MAX_BALL_SPEED / speed;
-    Vx *= scale;
-    Vy *= scale;
+    // Keep |v| constant
+    Vx = std::copysign(std::sqrt(MAX_BALL_SPEED * MAX_BALL_SPEED - Vy * Vy), Vx);
 }

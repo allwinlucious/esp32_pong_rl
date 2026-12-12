@@ -8,7 +8,8 @@ public:
     
     void initialize(int X0, int Y0, float Vx0, float Vy0);
     void getPosition(int& outX, int& outY) const;
-    void setPosition(const int& inX, const int& inY);
+    void setX(int x);
+    void setY(int y);
     void getVelocity(float& outVx, float& outVy) const;
     void update(int dt);
     void invertVelocityX();
@@ -16,6 +17,6 @@ public:
     void applyVelocityJitter();
     
 private:
-    int Px, Py;   
+    float Px, Py; // float: an int would round away speeds below 1 px per step
     float Vx, Vy; 
 };

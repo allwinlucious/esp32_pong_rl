@@ -13,7 +13,7 @@ Agent bot;
 Observation current_obs = game.getState();
 Action action = Action::Stay;
 bool first_step = true;
-int table_size = BALLX_BINS*BALLY_BINS*BALLVX_BINS*BALLVY_BINS*PADDY_BINS*3;
+int table_size = BALLX_BINS*RELY_BINS*BALLVX_BINS*BALLVY_BINS*3;
 
 int highScore = 0;
 
@@ -59,6 +59,12 @@ bool loadQTable(std::vector<float>& Q, const std::string& filename)
     File file = LittleFS.open(filename.c_str(), "r"); 
     if (!file) return false;
 
+    if (file.size() != table_size * sizeof(float)) // saved by a version with a different state layout
+    {
+        file.close();
+        return false;
+    }
+
     Q.resize(table_size);
     size_t bytesRead = file.read(reinterpret_cast<uint8_t*>(Q.data()), table_size * sizeof(float));
     file.close();
@@ -94,10 +100,9 @@ void setup()
     display.init();
     display.flipScreenVertically(); //pin side of OLED is up
 
-    if (!LittleFS.begin()) 
+    if (!LittleFS.begin(true)) // true: format if there is no filesystem yet
     {
-        Serial.println("Failed to mount LittleFS");
-        return;
+        Serial.println("Failed to mount LittleFS, nothing will be saved");
     }
     else
     {
@@ -122,12 +127,12 @@ void setup()
     if (!loadQTable(Q_loaded,"/qtable.bin"))
     {
         Serial.println("Failed to load QTable, initializing empty table");
-        bot.initialize({BALLX_BINS,BALLY_BINS,BALLVX_BINS,BALLVY_BINS,PADDY_BINS}, 3, ALPHA , GAMMA, EPSILON, DECAY_RATE); 
+        bot.initialize({BALLX_BINS,RELY_BINS,BALLVX_BINS,BALLVY_BINS}, 3, ALPHA , GAMMA, EPSILON, DECAY_RATE); 
     } //load pretrained Qtable
     else
     {
         Serial.println("loaded QTable.");
-        bot.initialize({BALLX_BINS,BALLY_BINS,BALLVX_BINS,BALLVY_BINS,PADDY_BINS}, 3, ALPHA , GAMMA, EPSILON, DECAY_RATE, Q_loaded);
+        bot.initialize({BALLX_BINS,RELY_BINS,BALLVX_BINS,BALLVY_BINS}, 3, ALPHA , GAMMA, EPSILON_MIN, DECAY_RATE, Q_loaded);
     }
 
     game.initialize();    
@@ -193,12 +198,20 @@ void loop() {
     render(obs);
     if(!first_step)
     {
-        bot.update(current_obs,a, reward, obs);
+        bot.update(current_obs,a, reward, obs, done);
     }
     current_obs = obs;
     first_step = false;
     delay(20);
-    if (done)
+
+    if (game.getScore() > highScore)
+    {   
+        highScore = game.getScore() ;
+        Serial.println("saving new high score.");
+        saveHighScore(highScore, "/highscore.bin");
+    }
+
+    if (done || game.getScore() >= MAX_SCORE) // the Qtable is kept
     {   
         int tmp_score = game.getScore();
         game.reset();
@@ -228,13 +241,6 @@ void loop() {
             display.display();
             delay(150); // adjust flicker speed (ms per toggle)
         }
-    }
-
-    if((game.getScore()/REWARD) > highScore)
-    {   
-        highScore = game.getScore() ;
-        Serial.println("saving new high score.");
-        saveHighScore(highScore, "/highscore.bin");
     }
 
 }

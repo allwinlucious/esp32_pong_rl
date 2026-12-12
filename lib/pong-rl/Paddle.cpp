@@ -1,4 +1,5 @@
 #include "Paddle.hpp"
+#include <algorithm>
 
 void Paddle::initialize(int y0)
 {
@@ -12,10 +13,10 @@ void Paddle::update(Action a, int paddle_step, int min_y, int max_y)
         case(Action::Stay):
             break;
         case(Action::Up):
-            y = (y < max_y) ? (y + paddle_step) : y;
+            y = std::min(y + paddle_step, max_y);
             break;
         case(Action::Down):
-            y = (y > min_y) ? (y - paddle_step) : y;
+            y = std::max(y - paddle_step, min_y);
             break;
         default:
             break;
