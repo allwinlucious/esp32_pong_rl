@@ -19,28 +19,32 @@ Starting from nothing, the typical run returns about 35 balls per game after **5
 
 Out of 200 simulated runs, 198 averaged more than 300 hits after 1 million moves. A game ends at 500 hits and a new one starts. A fully trained agent gets there in about half of its games, and one such game takes about 20 minutes to watch.
 
-## Performance
+## Built for a small chip
 
-| | Before | After | What changed |
-|---|---|---|---|
-| Training | tied to the screen, about 40 moves/s | not tied to the screen | own task on core 0, the game runs on core 1 |
-| Instructions per training move | 2,217 | **368** | one table lookup per move instead of seven, a small random generator, sizes known at compile time, `-O2` |
-| Static RAM | 32.7 KB | **27.3 KB** | now also includes the Q-table, which used to be on the heap |
-| Lowest free heap | 293.0 KB | **299.3 KB** | no vectors, deque or extra save task |
-| Data sent to the screen per frame | 129 bytes | **58 bytes** | paddle and ball are sent as two small areas instead of one big one |
-| Frame time | 20 ms plus the work | steady 25 ms | `xTaskDelayUntil` instead of `delay` |
-| High score writes to flash | one per hit | at game end, at most one per minute otherwise | |
-| Flash | 368.1 KB | 373.9 KB | the price of `-O2` |
+| | |
+|---|---|
+| One training move | 368 instructions |
+| Q-table | 2.3 KB |
+| Static RAM, Q-table included | 27.3 KB, 8% of what is available |
+| Free heap at its lowest | 299 KB |
+| Sent to the screen per frame | about 58 bytes, a full screen is 1,024 |
+| Screen refresh | every 25 ms (40 frames per second) |
 
-Instructions and heap were measured by running the firmware in Espressif's ESP32 emulator, and screen data was calculated from the changed pixels. Real timings depend on the chip: the board prints its moves per second, time per frame and lowest free heap every 10 seconds.
+Instructions and heap were measured by running the firmware in Espressif's ESP32 emulator, and screen data was calculated from the changed pixels. Real timings depend on the chip: the board prints its training moves per second, time per frame and lowest free heap every 10 seconds.
 
-**The biggest RAM saving was the random numbers.** Three `std::mt19937` generators took 7.5 KB, more than three times the Q-table. `std::minstd_rand` needs 4 bytes and the agent learns just as well.
+**CPU: each core has one job.** Core 0 only trains. Core 1 runs the game on the screen, so slow screen transfers never hold up learning.
 
-**The cores share the table without a lock.** Only the training task writes, and the game may read a value that is one update old, which does no harm. The values are relaxed atomics, which compile to inline load and store instructions on the ESP32.
+**No lock between the cores.** Only the training task writes to the table, and the game may read a value that is one update old, which does no harm. The values are relaxed atomics, which compile to inline load and store instructions on the ESP32.
 
-**More training made a new problem visible.** With a fixed learning rate, some agents still collapsed after 30 million moves. The learning rate now shrinks over the first 2 million moves, which stops that.
+**RAM: a fixed-size table and tiny random generators.** The table is a `std::array`, so its size is known at compile time and it never touches the heap. Random numbers come from `std::minstd_rand`, which needs 4 bytes. The more common `std::mt19937` needs 2.5 KB, more than the whole Q-table, and the agent learns just as well without it.
 
-**Tried and left out:** storing the table as 16-bit integers would save 1.1 KB, but rounding swallows the small updates late in training. Removing `<iostream>` saved nothing, because the linker had already dropped it.
+**Screen: only send what changed.** I²C is slow and the display driver sends one box around all changes. Paddle and ball are usually far apart, so they are sent as two small boxes instead of one wide one.
+
+**Flash: few writes, because it wears out.** The table is saved once a minute. The high score is saved only if it changed, at the end of a game or once a minute.
+
+**Learning rate: it shrinks over the first 2 million moves.** At full speed the agent trains for many millions of moves. With a fixed learning rate, some agents got good and then collapsed again, even after 30 million moves.
+
+**Why not 16-bit integers?** They would halve the table, but that saves only 1.1 KB, and rounding swallows the small updates late in training.
 
 ## How it works
 
