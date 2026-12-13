@@ -975,7 +975,7 @@ Q 400.5336 72.95904 400.5336 74.00844
 L 400.5336 110.52756 
 Q 400.5336 111.57696 404.4456 111.57696 
 z
-" clip-path="url(#pd24729afc8)" style="fill: #5a5a5a"/>
+" clip-path="url(#pd24729afc8)" style="fill: #e76624"/>
    </g>
    <g id="patch_8">
     <path d="M 482.6856 111.57696 
@@ -1040,7 +1040,7 @@ Q 322.2936 114.93504 322.2936 115.98444
 L 322.2936 152.50356 
 Q 322.2936 153.55296 326.2056 153.55296 
 z
-" clip-path="url(#pd24729afc8)" style="fill: #5a5a5a"/>
+" clip-path="url(#pd24729afc8)" style="fill: #e76624"/>
    </g>
    <g id="patch_13">
     <path d="M 404.4456 153.55296 
@@ -1199,9 +1199,24 @@ z
     </g>
    </g>
    <g id="text_16">
-    <!-- • -->
-    <g style="fill: #ffffff" transform="translate(434.646016 96.064713) scale(0.13 -0.13)">
-     <use xlink:href="#DejaVuSans-b04"/>
+    <!-- ↓ -->
+    <g style="fill: #191919" transform="translate(433.033203 96.064713) scale(0.13 -0.13)">
+     <defs>
+      <path id="DejaVuSans-c1d" d="M 2822 -22 
+L 2541 -22 
+L 1309 1209 
+L 1684 1584 
+L 2416 853 
+L 2416 4666 
+L 2947 4666 
+L 2947 853 
+L 3672 1584 
+L 4047 1209 
+L 2822 -22 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-c1d"/>
     </g>
    </g>
    <g id="text_17">
@@ -1229,29 +1244,14 @@ z
     </g>
    </g>
    <g id="text_21">
-    <!-- • -->
-    <g style="fill: #ffffff" transform="translate(356.406016 138.040713) scale(0.13 -0.13)">
-     <use xlink:href="#DejaVuSans-b04"/>
+    <!-- ↓ -->
+    <g style="fill: #191919" transform="translate(354.793203 138.040713) scale(0.13 -0.13)">
+     <use xlink:href="#DejaVuSans-c1d"/>
     </g>
    </g>
    <g id="text_22">
     <!-- ↓ -->
     <g style="fill: #191919" transform="translate(433.033203 138.040713) scale(0.13 -0.13)">
-     <defs>
-      <path id="DejaVuSans-c1d" d="M 2822 -22 
-L 2541 -22 
-L 1309 1209 
-L 1684 1584 
-L 2416 853 
-L 2416 4666 
-L 2947 4666 
-L 2947 853 
-L 3672 1584 
-L 4047 1209 
-L 2822 -22 
-z
-" transform="scale(0.015625)"/>
-     </defs>
      <use xlink:href="#DejaVuSans-c1d"/>
     </g>
    </g>

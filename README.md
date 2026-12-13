@@ -1,8 +1,8 @@
 # ESP32 Pong that teaches itself
 
-An ESP32 plays Pong on a small OLED and learns while it plays. There is no neural network and no PC involved: just Q-learning with a 2.3 KB table, updated on the chip after every move.
+An ESP32 plays Pong on a small OLED and learns while it plays. There is no neural network and no PC involved: just Q-learning with a 2.3 KB table, updated on the chip after every move. One core trains at full speed while the other shows the game.
 
-![Three simulated screens side by side: untrained, after 2 minutes of learning, and with the pretrained table](docs/demo.gif)
+![Three simulated screens side by side: untrained, after 5,000 training moves, and fully trained](docs/demo.gif)
 
 *Simulated at about real speed with the same game and agent code that runs on the board.*
 
@@ -10,23 +10,37 @@ An ESP32 plays Pong on a small OLED and learns while it plays. There is no neura
 
 ## How well does it learn?
 
-Starting from nothing, the typical run returns about 20 balls per game after **1 minute** and about 350 after **1.5 hours**. A paddle that never moves, or moves at random, manages about 0.2.
+Starting from nothing, the typical run returns about 35 balls per game after **5,000 training moves** and about 350 after **200,000**. A paddle that never moves, or moves at random, manages about 0.2.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/learning-curve-dark.svg">
-  <img alt="Median hits per game: about 20 after 1 minute, 41 after 10 minutes, 226 after 1 hour and 360 after 2 hours" src="docs/learning-curve-light.svg">
+  <img alt="Median hits per game: about 35 after 5,000 moves, 67 after 100,000, 347 after 200,000 and 359 from 500,000 moves onwards" src="docs/learning-curve-light.svg">
 </picture>
 
-Progress is not smooth. Some runs take off after 20 minutes and others need well over an hour, and a good agent can get worse for a while before it recovers.
+Out of 200 simulated runs, 198 averaged more than 300 hits after 1 million moves. A game ends at 500 hits and a new one starts. A fully trained agent gets there in about half of its games, and one such game takes about 20 minutes to watch.
 
-A game ends at 500 hits and a new one starts. Getting there takes a typical run 2.8 hours from scratch, or 1.5 hours with the pretrained table. The 500-hit game alone lasts about 20 minutes.
+## Performance
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/time-to-500-dark.svg">
-  <img alt="Share of runs that have reached 500 hits over time: half by 1.5 hours with the pretrained table, half by 2.8 hours from scratch" src="docs/time-to-500-light.svg">
-</picture>
+| | Before | After | What changed |
+|---|---|---|---|
+| Training | tied to the screen, about 40 moves/s | not tied to the screen | own task on core 0, the game runs on core 1 |
+| Instructions per training move | 2,217 | **368** | one table lookup per move instead of seven, a small random generator, sizes known at compile time, `-O2` |
+| Static RAM | 32.7 KB | **27.3 KB** | now also includes the Q-table, which used to be on the heap |
+| Lowest free heap | 293.0 KB | **299.3 KB** | no vectors, deque or extra save task |
+| Data sent to the screen per frame | 129 bytes | **58 bytes** | paddle and ball are sent as two small areas instead of one big one |
+| Frame time | 20 ms plus the work | steady 25 ms | `xTaskDelayUntil` instead of `delay` |
+| High score writes to flash | one per hit | at game end, at most one per minute otherwise | |
+| Flash | 368.1 KB | 373.9 KB | the price of `-O2` |
 
-These numbers are simulated, assuming 27 ms per move (a 20 ms delay plus an estimate for drawing the screen). They have not been measured on a board yet.
+Instructions and heap were measured by running the firmware in Espressif's ESP32 emulator, and screen data was calculated from the changed pixels. Real timings depend on the chip: the board prints its moves per second, time per frame and lowest free heap every 10 seconds.
+
+**The biggest RAM saving was the random numbers.** Three `std::mt19937` generators took 7.5 KB, more than three times the Q-table. `std::minstd_rand` needs 4 bytes and the agent learns just as well.
+
+**The cores share the table without a lock.** Only the training task writes, and the game may read a value that is one update old, which does no harm. The values are relaxed atomics, which compile to inline load and store instructions on the ESP32.
+
+**More training made a new problem visible.** With a fixed learning rate, some agents still collapsed after 30 million moves. The learning rate now shrinks over the first 2 million moves, which stops that.
+
+**Tried and left out:** storing the table as 16-bit integers would save 1.1 KB, but rounding swallows the small updates late in training. Removing `<iostream>` saved nothing, because the linker had already dropped it.
 
 ## How it works
 
@@ -43,7 +57,7 @@ That makes 192 situations with 3 actions each (stay, up, down), so 576 numbers i
 
 **Rewards:** +100 for a hit, −100 for a miss, and a small penalty on every move for each pixel between the paddle's centre and the ball.
 
-**Exploration:** it starts with 90% random moves and drops to 1% within about 2 minutes.
+**Exploration:** training starts with 90% random moves and drops to 1% after about 4,500 moves. The game on the screen never plays random moves, it shows the best the agent can do right now.
 
 Here is what it ends up doing. It doesn't just chase the ball, it leads it: if the ball is slightly above the paddle but already moving down, the paddle waits.
 
@@ -74,13 +88,15 @@ pio run -t uploadfs    # optional: start with the pretrained table instead
 pio device monitor     # serial output
 ```
 
-The board saves its table once a minute and every new high score right away, and continues from there after a restart. `uploadfs` overwrites both. To start over from nothing, run `pio run -t erase` and upload the firmware again.
+The board saves its table and high score once a minute, and the high score also at the end of a game. It continues from there after a restart. `uploadfs` overwrites both. To start over from nothing, run `pio run -t erase` and upload the firmware again.
+
+**To watch it learn,** set `MOVES_PER_BATCH` in `src/main.cpp` to 1. At full speed the agent gets good too quickly to see it happen; this slows training to at most 1,000 moves per second.
 
 The settings are in [`GameConfig.hpp`](lib/pong-rl/GameConfig.hpp): speeds, rewards, learning rate and the 500-hit limit (`MAX_SCORE`). If you change the game or the state bins, the pretrained table no longer fits, so make a new one as shown below.
 
 ## Test and train without a board
 
-The game and the agent are plain C++, so they also run on a PC. This runs the tests and trains 10 agents from scratch in a few seconds:
+The game and the agent are plain C++, so they also run on a PC. This runs the tests and trains 10 agents from scratch:
 
 ```sh
 docker run --rm -v "$PWD":/repo -w /repo gcc:14 sh -c 'g++ -O2 -std=gnu++17 -Wall -Ilib/pong-rl test/test_pong.cpp lib/pong-rl/*.cpp -o /tmp/t && /tmp/t'
@@ -92,7 +108,7 @@ Add `data/qtable.bin` after the last `/tmp/t` to save the best agent as the new 
 
 | Path | What it is |
 |---|---|
-| `src/main.cpp` | Main loop, drawing, saving and loading |
+| `src/main.cpp` | Training task, main loop, drawing, saving and loading |
 | `lib/pong-rl/Game`, `Ball`, `Paddle` | The game |
 | `lib/pong-rl/RLAgent` | The Q-learning agent |
 | `data/qtable.bin` | The pretrained table |
