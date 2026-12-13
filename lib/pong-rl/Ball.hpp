@@ -1,4 +1,5 @@
 #pragma once
+#include "GameConfig.hpp"
 
 class Ball
 {
@@ -14,7 +15,7 @@ public:
     void update(int dt);
     void invertVelocityX();
     void invertVelocityY();
-    void applyVelocityJitter();
+    void applyVelocityJitter(Rng& gen);
     
 private:
     float Px, Py; // float: an int would round away speeds below 1 px per step

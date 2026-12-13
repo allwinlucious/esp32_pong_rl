@@ -1,40 +1,36 @@
 #pragma once
 #include "Game.hpp"
 #include <array>
+#include <atomic>
 
+constexpr int N_STATES = BALLX_BINS * RELY_BINS * BALLVX_BINS * BALLVY_BINS;
+constexpr int N_ACTIONS = 3; // Stay, Up, Down
+
+using QTable = std::array<float, N_STATES * N_ACTIONS>;
+
+// One task may learn (chooseAction, update) while others read (bestAction, getQTable).
 class Agent
 {
 public:
 
-    Agent() = default;
+    explicit Agent(uint32_t seed = SEED);
     ~Agent() = default;
 
-    void initialize(const std::array<int, 4>& bins, int n_actions, float alpha, float gamma, float epsilon, float decay_rate);
-    void initialize(const std::array<int, 4>& bins, int n_actions, float alpha, float gamma, float epsilon, float decay_rate, std::vector<float>& Q);
-    void update(const Observation& state, int action, int reward, const Observation& next_state, bool done);
-    int chooseAction(const Observation& state);
-    void getQTable(std::vector<float>& Q) const;
+    // Position of the state's first action in the Q table, the other actions follow it.
+    static int getIndex(const Observation& state);
+
+    int chooseAction(int state); // explores
+    int bestAction(int state) const;
+    void update(int state, int action, int reward, int next_state, bool done);
+
+    void setQTable(const QTable& Q); // continues as a trained agent: little exploration, small steps
+    void getQTable(QTable& Q) const;
 
 private:
-    /*Q table has state 
-    int ball_X; = 2
-    int ball_Y - padd_Y; = 16
-    float ball_Vx; = 2
-    float ball_Vy; = 3
-    and action : 3      
-    Stay,
-    Up,
-    Down
-    */ 
-    float alpha;
-    float gamma;
-    float epsilon;
-    float decay_rate;
-
-    std::array<int, 4> state_bins;
-    int n_actions;
-
-    std::vector<float> Qtable; 
-    static std::mt19937 gen;
-    int getIndex(const Observation& state,const int action);
+    // Shared between cores without a lock: on the ESP32 a relaxed load or store of a float
+    // compiles to an inline l32i or s32i instruction.
+    std::array<std::atomic<float>, N_STATES * N_ACTIONS> Qtable;
+    float epsilon = EPSILON;
+    float alpha = ALPHA;
+    Rng gen;
 };

@@ -3,7 +3,6 @@
 #include "GameConfig.hpp"
 #include "Paddle.hpp"
 #include "Ball.hpp"
-#include <random>
 #include <tuple>
 
 struct Observation
@@ -19,7 +18,7 @@ class PongEnv
 {
 public:
  
-    PongEnv();
+    explicit PongEnv(uint32_t seed = SEED);
     ~PongEnv() = default;
 
     void initialize();
@@ -38,7 +37,7 @@ private:
     int score;
 
     void updateObservation();
-    static std::mt19937 gen;
+    Rng gen;
     bool isBallInLimits() const;
 
 };

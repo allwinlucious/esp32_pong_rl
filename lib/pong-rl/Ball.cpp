@@ -1,8 +1,6 @@
 #include "Ball.hpp"
 #include <algorithm>
 #include <cmath>
-#include <random>
-#include "GameConfig.hpp"
 
 void Ball::initialize(int X0, int Y0,float Vx0, float Vy0)
 {
@@ -50,12 +48,9 @@ void Ball::invertVelocityY()
     Vy *= -1;
 }
 
-void Ball::applyVelocityJitter()
+void Ball::applyVelocityJitter(Rng& gen)
 {
-
-    static std::mt19937 gen(SEED); 
-    static std::uniform_real_distribution<float> jitter_dist(-VEL_JITTER, VEL_JITTER);
-    float jitter = jitter_dist(gen);
+    float jitter = randomFloat(gen, -VEL_JITTER, VEL_JITTER);
     Vy = std::max(-MAX_BALL_VY, std::min(Vy + jitter, MAX_BALL_VY));
 
     // Keep |v| constant

@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <vector>
 
 static int failures = 0;
 static void check(bool ok, const char* name)
@@ -17,46 +16,36 @@ static void check(bool ok, const char* name)
 
 static Action toAction(int a) { return a == 1 ? Action::Up : a == 2 ? Action::Down : Action::Stay; }
 
-static void initAgent(Agent& agent, float epsilon, std::vector<float>* Q = nullptr)
+// Same order of operations as trainTask() in src/main.cpp.
+static void train(Agent& agent, PongEnv& game, long moves)
 {
-    const std::array<int, 4> bins{BALLX_BINS, RELY_BINS, BALLVX_BINS, BALLVY_BINS};
-    if (Q) agent.initialize(bins, 3, ALPHA, GAMMA, epsilon, DECAY_RATE, *Q);
-    else   agent.initialize(bins, 3, ALPHA, GAMMA, epsilon, DECAY_RATE);
-}
-
-// Same order of operations as loop() in src/main.cpp. Returns the number of games finished.
-static int train(Agent& agent, PongEnv& game, long steps)
-{
-    int games = 0;
-    bool first = true;
-    Observation obs = game.getState();
-    for (long i = 0; i < steps; i++)
+    int state = Agent::getIndex(game.getState());
+    for (long i = 0; i < moves; i++)
     {
-        int a = agent.chooseAction(obs);
-        auto [next, reward, done] = game.step(toAction(a));
-        if (!first) agent.update(obs, a, reward, next, done);
-        obs = next;
-        first = false;
-        if (done) { game.reset(); obs = game.getState(); first = true; games++; }
+        int a = agent.chooseAction(state);
+        auto [obs, reward, done] = game.step(toAction(a));
+        int next = Agent::getIndex(obs);
+        agent.update(state, a, reward, next, done);
+        if (done || game.getScore() >= MAX_SCORE)
+        {
+            game.reset();
+            next = Agent::getIndex(game.getState());
+        }
+        state = next;
     }
-    return games;
 }
 
-// Mean hits per game without exploration or learning; games are cut off at 500 hits.
-static double evaluate(const Agent& trained, int games = 300)
+// Mean hits per game without exploration or learning.
+static double evaluate(const Agent& agent, int games = 300)
 {
-    std::vector<float> Q;
-    trained.getQTable(Q);
-    Agent agent;
-    initAgent(agent, 0.0f, &Q);
     PongEnv game;
     long hits = 0;
     for (int g = 0; g < games; g++)
     {
         game.reset();
         bool done = false;
-        for (int i = 0; !done && game.getScore() < 500 && i < 200000; i++)
-            done = std::get<2>(game.step(toAction(agent.chooseAction(game.getState()))));
+        while (!done && game.getScore() < MAX_SCORE)
+            done = std::get<2>(game.step(toAction(agent.bestAction(Agent::getIndex(game.getState())))));
         hits += game.getScore();
     }
     return double(hits) / games;
@@ -79,11 +68,12 @@ int main(int argc, char** argv)
 
     {
         Ball b;
+        Rng gen(SEED);
         b.initialize(60, 32, 1.5f, 2.6f);
         float vx, vy, slowest = MAX_BALL_SPEED;
         for (int i = 0; i < 10000; i++)
         {
-            b.applyVelocityJitter();
+            b.applyVelocityJitter(gen);
             b.getVelocity(vx, vy);
             slowest = std::min(slowest, std::abs(vx));
         }
@@ -106,20 +96,33 @@ int main(int argc, char** argv)
         check(obs.ball_Y != obs.padd_Y && reward < 0, "being slightly off-centre already costs reward");
     }
 
-    const Observation s{64, 32, 2.0f, 2.0f, 32};
     {
-        std::vector<float> Q(100000, 50.0f), after;
+        // the trainer and the screen each run a game on their own core
+        PongEnv alone, pair, other;
+        bool same = true;
+        for (int i = 0; i < 20; i++)
+        {
+            alone.reset();
+            pair.reset();
+            other.reset();
+            same = same && alone.getState().ball_Vx == pair.getState().ball_Vx;
+        }
+        check(same, "two games do not share random state");
+    }
+
+    const int s = Agent::getIndex({64, 32, 2.0f, 2.0f, 32});
+    {
+        QTable Q;
+        Q.fill(50.0f);
         Agent agent;
-        initAgent(agent, 0.0f, &Q);
+        agent.setQTable(Q);
         agent.update(s, 0, -100, s, true);
-        agent.getQTable(after);
+        agent.getQTable(Q);
         // no future value after the game has ended
-        check(std::abs(*std::min_element(after.begin(), after.end()) - (50 + ALPHA * (-100 - 50))) < 0.01f, "a miss has no future value");
+        check(Q[s] < 50 && std::abs(Q[s] - (50 + ALPHA_MIN * (-100 - 50))) < 0.01f, "a miss has no future value");
     }
     {
-        std::vector<float> Q(100000, 0.0f);
         Agent agent;
-        initAgent(agent, EPSILON, &Q);
         for (int i = 0; i < 20000; i++) agent.update(s, 0, 100, s, false); // action 0 becomes the best one
         int other = 0;
         for (int i = 0; i < 20000; i++) other += agent.chooseAction(s) != 0;
@@ -127,28 +130,38 @@ int main(int argc, char** argv)
     }
 
     double worst = 1e9, best = 0;
-    std::vector<float> bestQ;
+    QTable bestQ;
     for (int run = 0; run < 10; run++)
     {
-        Agent agent;
-        PongEnv game;
-        initAgent(agent, EPSILON);
-        long steps = 0;
-        int games = 0;
+        Agent agent(1000 + run);
+        PongEnv game(2000 + run);
+        long moves = 0;
         double hits = 0;
-        printf("run %d, mean hits after N steps:", run);
-        for (long n : {0, 5000, 10000, 20000, 40000, 80000, 160000, 320000})
+        printf("run %d, mean hits after N moves:", run);
+        for (long n : {0, 5000, 20000, 80000, 320000, 1000000, 3000000, 10000000})
         {
-            games += train(agent, game, n - steps);
-            steps = n;
+            train(agent, game, n - moves);
+            moves = n;
             hits = evaluate(agent);
-            if (hits > best) { best = hits; agent.getQTable(bestQ); }
-            printf("  %ldk:%.1f(%dg)", n / 1000, hits, games);
+            if (n >= 1000000) worst = std::min(worst, hits);
+            if (hits >= best) { best = hits; agent.getQTable(bestQ); }
+            printf("  %ldk:%.1f", n / 1000, hits);
         }
         printf("\n");
-        worst = std::min(worst, hits);
     }
-    check(worst > 20, "every run has learned to play after 320k steps (never moving scores about 1)");
+    check(worst > 300, "every run plays well after 1M moves and stays that way");
+
+    {
+        // restart from a table that was saved halfway through training
+        Agent halfway(1), restarted(2);
+        PongEnv game;
+        QTable Q;
+        train(halfway, game, 300000);
+        halfway.getQTable(Q);
+        restarted.setQTable(Q);
+        train(restarted, game, 10000000);
+        check(evaluate(restarted) > 300, "learning continues after a restart");
+    }
 
     if (argc > 1 && failures == 0)
     {

@@ -1,9 +1,7 @@
 #include "Game.hpp"
+#include <cmath>
 
-// Define static member
-std::mt19937 PongEnv::gen(SEED);
-
-PongEnv::PongEnv()
+PongEnv::PongEnv(uint32_t seed) : gen(seed)
 {
     initialize();
 }
@@ -13,10 +11,9 @@ void PongEnv::initialize()
     score = 0;
 
     // Initialize ball with a random velocity towards +X
-    static std::uniform_real_distribution<float> velDist(MAX_BALL_SPEED * 0.5, MAX_BALL_SPEED*0.8);
-    float ballVx = velDist(gen); // always positive
+    float ballVx = randomFloat(gen, MAX_BALL_SPEED * 0.5f, MAX_BALL_SPEED * 0.8f); // always positive
     float ballVy = std::sqrt(MAX_BALL_SPEED * MAX_BALL_SPEED - ballVx * ballVx);
-    ballVy *= (rand() % 2 == 0 ? 1.0f : -1.0f); // random up or down
+    ballVy *= (gen() % 2 == 0 ? 1.0f : -1.0f); // random up or down
 
     ball.initialize(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, ballVx, ballVy);
 
@@ -72,7 +69,7 @@ std::tuple<Observation, int, bool>  PongEnv::step(Action action)
             score ++;
             ball.setX(PADDLE_THICKNESS + BALL_RADIUS);
             ball.invertVelocityX();
-            ball.applyVelocityJitter();
+            ball.applyVelocityJitter(gen);
         }
     }
     else

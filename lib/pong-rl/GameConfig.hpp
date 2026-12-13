@@ -1,4 +1,13 @@
 #pragma once
+#include <cstdint>
+#include <random>
+
+using Rng = std::minstd_rand; // 4 bytes of state, std::mt19937 needs 2.5 KB
+
+inline float randomFloat(Rng& gen, float low, float high)
+{
+    return low + (high - low) * ((gen() - Rng::min()) * (1.0f / (Rng::max() - Rng::min())));
+}
 
 constexpr int SEED = 1997;
 constexpr int DT = 1;
@@ -32,7 +41,9 @@ constexpr int MISS_PENALTY_BASE = -10;  // Base penalty for missing the ball
 constexpr float MISS_DISTANCE_SCALING = 0.5f;  // Scaling factor for distance-based penalty
 
 
-constexpr float ALPHA = 0.05; //learning rate - reduced for stability
+constexpr float ALPHA = 0.05; //learning rate at the start
+constexpr float ALPHA_DECAY = 0.999998; // per move, reaches the minimum after about 2M moves
+constexpr float ALPHA_MIN = 0.001; // low enough that a good agent stays good; a loaded Qtable starts here
 constexpr float GAMMA = 0.9; //balances present vs future rewards - slightly reduced
 constexpr float EPSILON = 0.9; // random exploration - start with more exploration
 constexpr float DECAY_RATE = 0.999; // slower decay for more exploration
